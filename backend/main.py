@@ -5,7 +5,9 @@ from PIL import Image
 import io
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, UploadFile, File, HTTPException
+import asyncio
+from fastapi import FastAPI, UploadFile, File, HTTPException, WebSocket, WebSocketDisconnect
+from concurrent.futures import ThreadPoolExecutor
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List
 
@@ -117,3 +119,89 @@ async def predict_image(file: UploadFile = File(...)):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+# ---------------------------------------------------------
+# 3. WebSocket / Real-time Inference logic
+# ---------------------------------------------------------
+def process_frame_sync(image_bytes: bytes):
+    """
+    Synchronous helper to run inference on a single image byte stream.
+    """
+    if model is None:
+        return {"error": "Model not loaded"}
+
+    try:
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        img_tensor = inference_transforms(img).unsqueeze(0).to(device)
+        
+        with torch.no_grad():
+            outputs = model(img_tensor)
+            probabilities = torch.nn.functional.softmax(outputs[0], dim=0)
+            confidence, predicted_idx = torch.max(probabilities, 0)
+        
+        predicted_class = class_names[predicted_idx.item()]
+        conf_score = confidence.item() * 100
+        
+        return {
+            "predicted_class": predicted_class,
+            "confidence_score": conf_score,
+            "probabilities": {
+                name: prob.item() for name, prob in zip(class_names, probabilities)
+            }
+        }
+    except Exception as e:
+        print(f"Inference error: {e}")
+        return {"error": str(e)}
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    queue = asyncio.Queue(maxsize=10) # Buffer a few frames, drop if full? or just backpressure.
+    
+    # Consumer task: processes frames from the queue
+    async def consumer():
+        while True:
+            try:
+                data = await queue.get()
+                # Run blocking inference in a separate thread
+                result = await asyncio.to_thread(process_frame_sync, data)
+                await websocket.send_json(result)
+                queue.task_done()
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                print(f"Consumer error: {e}")
+                break
+
+    consumer_task = asyncio.create_task(consumer())
+
+    try:
+        while True:
+            # Receive bytes (frame) from client
+            data = await websocket.receive_bytes()
+            
+            # Put in queue. If queue is full, we could drop the frame to keep latency low.
+            # strict=False means if full, it waits. 
+            # To avoid lag, better to drop if full?
+            # For this simple implementation, let's just await put (backpressure)
+            # or maybe try_put.
+            if queue.full():
+                # Drop frame to maintain real-time
+                 try:
+                     queue.get_nowait()
+                     queue.task_done()
+                 except asyncio.QueueEmpty:
+                     pass
+            
+            await queue.put(data)
+            
+    except WebSocketDisconnect:
+        print("Client disconnected")
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+    finally:
+        consumer_task.cancel()
+        try:
+            await consumer_task
+        except asyncio.CancelledError:
+            pass

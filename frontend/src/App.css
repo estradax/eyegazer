@@ -200,3 +200,124 @@ h1 {
   background: linear-gradient(90deg, #646cff, #42d392);
   border-radius: 3px;
 }
+
+/* Navigation */
+.app-wrapper {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: 800px;
+  padding: 1rem 2rem;
+  background: rgba(40, 40, 40, 0.7);
+  backdrop-filter: blur(10px);
+  border-radius: 16px;
+  margin-bottom: 2rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.nav-brand {
+    font-weight: bold;
+    font-size: 1.2rem;
+    color: #fff;
+}
+
+.nav-links {
+    display: flex;
+    gap: 1.5rem;
+}
+
+.nav-link {
+    color: #aaa;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.nav-link:hover {
+    color: #fff;
+}
+
+/* Webcam Page */
+.full-width-card {
+    max-width: 900px;
+    padding: 2rem;
+}
+
+.status-bar {
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+    color: #ccc;
+}
+
+.status-ok { color: #42d392; }
+.status-err { color: #ff6b6b; }
+
+.split-view {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+}
+
+.video-section {
+    flex: 1;
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+    line-height: 0;
+}
+
+.live-video {
+    width: 100%;
+    transform: scaleX(-1); /* Mirror effect */
+}
+
+.logs-section {
+    flex: 1;
+    background: rgba(0,0,0,0.2);
+    border-radius: 12px;
+    padding: 1rem;
+    max-height: 400px;
+    overflow-y: auto;
+    text-align: left;
+}
+
+.logs-section h3 {
+    margin-top: 0;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 0.5rem;
+}
+
+.log-item {
+    font-family: monospace;
+    font-size: 0.85rem;
+    margin-bottom: 0.3rem;
+    color: #ddd;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.log-time { color: #888; }
+.log-class.engaged { color: #42d392; }
+.log-class.not_engaged { color: #ff6b6b; }
+.log-conf { color: #ccc; }
+
+.no-logs {
+    color: #666;
+    font-style: italic;
+    padding: 1rem;
+    text-align: center;
+}
+
+@media (max-width: 768px) {
+    .split-view {
+        flex-direction: column;
+    }
+}
