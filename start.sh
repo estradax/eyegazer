@@ -14,7 +14,7 @@ echo "Starting Backend (Port 8000)..."
 (cd backend && uv run fastapi dev main.py) &
 
 echo "Starting Frontend..."
-(cd frontend && npm run dev) &
+(cd frontend && npm run dev -- --host 0.0.0.0) &
 
 # Wait for all background processes to finish
 wait

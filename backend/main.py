@@ -105,7 +105,11 @@ async def predict_image(file: UploadFile = File(...)):
             probabilities = torch.nn.functional.softmax(outputs[0], dim=0)
             confidence, predicted_idx = torch.max(probabilities, 0)
         
-        predicted_class = class_names[predicted_idx.item()]
+        predicted_class = apply_thresholds(
+            {name: prob.item() for name, prob in zip(class_names, probabilities)}
+        )
+        # Confidence score is less meaningful when we have custom logic, 
+        # but we can still return the max probability for reference
         conf_score = confidence.item() * 100
 
         return {
@@ -123,6 +127,23 @@ async def predict_image(file: UploadFile = File(...)):
 # ---------------------------------------------------------
 # 3. WebSocket / Real-time Inference logic
 # ---------------------------------------------------------
+def apply_thresholds(probabilities: dict) -> str:
+    """
+    Applies custom threshold logic:
+    - engaged > 0.5 -> engaged
+    - not_engaged > 0.8 -> not_engaged
+    - else -> uncertain
+    """
+    engaged_prob = probabilities.get('engaged', 0.0)
+    not_engaged_prob = probabilities.get('not_engaged', 0.0)
+
+    if engaged_prob > 0.5:
+        return 'engaged'
+    elif not_engaged_prob > 0.8:
+        return 'not_engaged'
+    else:
+        return 'uncertain'
+
 def process_frame_sync(image_bytes: bytes):
     """
     Synchronous helper to run inference on a single image byte stream.
@@ -139,15 +160,14 @@ def process_frame_sync(image_bytes: bytes):
             probabilities = torch.nn.functional.softmax(outputs[0], dim=0)
             confidence, predicted_idx = torch.max(probabilities, 0)
         
-        predicted_class = class_names[predicted_idx.item()]
+        probs_dict = {name: prob.item() for name, prob in zip(class_names, probabilities)}
+        predicted_class = apply_thresholds(probs_dict)
         conf_score = confidence.item() * 100
         
         return {
             "predicted_class": predicted_class,
             "confidence_score": conf_score,
-            "probabilities": {
-                name: prob.item() for name, prob in zip(class_names, probabilities)
-            }
+            "probabilities": probs_dict
         }
     except Exception as e:
         print(f"Inference error: {e}")
